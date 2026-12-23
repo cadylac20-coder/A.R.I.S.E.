@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A.R.I.S.E. Chess</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+<style>
+:root{
+  --bg:#1b1d22; --panel:#262a31; --panel2:#2f343c; --text:#e8e8ec; --muted:#9aa0ab;
+  --accent:#e0b24a; --danger:#e5534b; --ok:#4cc38a;
+  --light:#f0d9b5; --dark:#b58863; --last:rgba(205,210,106,.55); --dot:rgba(20,20,20,.38);
+  --size:min(92vw, 68vh, 560px);
+}
+body[data-theme="green"]{ --light:#eeeed2; --dark:#769656; --last:rgba(186,202,68,.6); }
+body[data-theme="dark"] { --light:#6b7280; --dark:#2f343c; --last:rgba(90,150,220,.55); --dot:rgba(120,210,255,.5); }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+h1{margin:0 0 4px;font-size:26px;letter-spacing:.5px}
+.sub{color:var(--muted);margin:0 0 18px}
+#app{max-width:1000px;margin:0 auto;padding:16px}
+[hidden]{display:none!important}
+
+/* ── lobby ── */
+.card{background:var(--panel);border-radius:14px;padding:20px;max-width:460px;margin:24px auto}
+.tabs{display:flex;gap:6px;margin:14px 0}
+.tab{flex:1;padding:9px;border:0;border-radius:8px;background:var(--panel2);cursor:pointer}
+.tab.on{background:var(--accent);color:#1b1d22;font-weight:600}
+label{display:block;margin:12px 0 4px;color:var(--muted);font-size:13px}
+input[type=text],select{width:100%;padding:10px;border-radius:8px;border:1px solid #3b414b;background:#1f2229}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.checks{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px}
+.checks label{margin:0;color:var(--text);display:flex;gap:6px;align-items:center;font-size:14px}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--panel2);cursor:pointer;transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.2)} .btn:active{transform:scale(.95)}
+.btn.primary{background:var(--accent);color:#1b1d22;font-weight:700}
+.btn.danger{background:#5a2a2a}
+.btn:disabled{opacity:.45;cursor:default}
+#lobby-status{min-height:20px;margin-top:12px;color:var(--accent)}
+.big{width:100%;margin-top:16px;padding:12px}
+
+/* ── game ── */
+#game{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.boardcol{width:var(--size)}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:6px 4px}
+.who{display:flex;align-items:center;gap:8px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok)} .dot.off{background:var(--danger)}
+.clock{font:700 20px ui-monospace,Consolas,monospace;background:var(--panel);padding:4px 10px;border-radius:8px;min-width:84px;text-align:center}
+.clock.active{background:var(--accent);color:#1b1d22} .clock.low{color:var(--danger)} .clock.active.low{color:#7a1010}
+#board{width:var(--size);height:var(--size);display:grid;grid-template-columns:repeat(8,1fr);border:3px solid #111;border-radius:4px;position:relative;user-select:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;overflow:hidden}
+.sq.light{background:var(--light)} .sq.dark{background:var(--dark)}
+.sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
+.sq.sel{box-shadow:inset 0 0 0 4px #f5d742}
+.sq.mine{cursor:pointer}
+.sq.dest{cursor:pointer}
+.sq.dest::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:var(--dot)}
+.sq.dest.cap::after{width:88%;height:88%;background:transparent;border:5px solid var(--dot)}
+.sq.check{box-shadow:inset 0 0 18px 7px rgba(255,40,40,.95)}
+.sq.check.sel{box-shadow:inset 0 0 0 4px #f5d742, inset 0 0 18px 7px rgba(255,40,40,.95)}
+.sq.ice::before{content:"";position:absolute;inset:0;background:rgba(140,220,255,.45);box-shadow:inset 0 0 0 2px rgba(210,245,255,.9)}
+.sq.ice2::before{background:rgba(110,200,255,.72)}
+.sq.hole{background:#14001f!important}
+.sq.hole::before{content:"";position:absolute;inset:8%;border-radius:50%;border:3px solid #b050e8;box-shadow:0 0 14px #b050e8,inset 0 0 14px #b050e8;animation:pulse 1s infinite alternate}
+.hn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f0d0ff;font-weight:700;font-size:calc(var(--size)/8*.4);z-index:2}
+@keyframes pulse{from{transform:scale(.8)}to{transform:scale(1)}}
+.pc{position:relative;z-index:1;font-size:calc(var(--size)/8*.8);line-height:1;pointer-events:none}
+.pc.w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+.pc.b{color:#1a1a1a;text-shadow:0 0 2px #fff,1px 1px 0 rgba(255,255,255,.4),-1px -1px 0 rgba(255,255,255,.4)}
+.sq.landed .pc{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
+.coord{position:absolute;font-size:10px;opacity:.65;z-index:2;color:#000}
+.coord.f{right:3px;bottom:1px} .coord.r{left:3px;top:1px}
+
+.side{width:min(92vw,360px);display:flex;flex-direction:column;gap:12px}
+.box{background:var(--panel);border-radius:12px;padding:12px 14px}
+#room-line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#room-code{font:700 22px ui-monospace,Consolas,monospace;letter-spacing:3px;color:var(--accent)}
+#status{min-height:44px;font-weight:600}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btns .full{grid-column:1/-1}
+#moves{max-height:190px;overflow:auto;margin:0;padding-left:0;list-style:none;font:14px ui-monospace,Consolas,monospace;columns:2}
+#moves li{padding:1px 0}
+#chaos h3,#movebox h3{margin:0 0 6px;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+#chaos .st{font-size:13px} #chaos .lg{font-size:12px;color:var(--muted);margin-top:6px}
+#chaos .lg div{padding:1px 0}
+
+#banner{position:fixed;top:0;left:0;right:0;padding:8px;text-align:center;background:var(--danger);z-index:30;font-weight:600}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:10px;z-index:30;max-width:90vw}
+#promo{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:40}
+#promo .pick{background:var(--panel);padding:16px;border-radius:12px;display:flex;gap:10px}
+#promo button{font-size:44px;width:70px;height:70px;border:0;border-radius:10px;background:var(--panel2);cursor:pointer;color:#fff}
+</style>
+</head>
+<body data-theme="wood">
+<div id="banner" hidden></div>
+<div id="app">
+
+  <section id="lobby" class="card">
+    <h1>A.R.I.S.E. Chess</h1>
+    <p class="sub">Play a friend online — no install needed.</p>
+    <label for="name">Your name</label>
+    <input id="name" type="text" maxlength="20" placeholder="Your name" autocomplete="off">
+    <div class="tabs">
+      <button class="tab on" id="tab-create" type="button">Create a room</button>
+      <button class="tab" id="tab-join" type="button">Join a room</button>
+    </div>
+
+    <div id="pane-create">
+      <div class="row">
+        <div><label for="color">You play</label>
+          <select id="color"><option value="random">Random</option><option value="white">White</option><option value="black">Black</option></select></div>
+        <div><label for="clock">Clock</label>
+          <select id="clock">
+            <option value="fischer:10:5">Fischer 10+5</option>
+            <option value="fischer:5:3">Fischer 5+3</option>
+            <option value="bronstein:10:5">Bronstein 10+5</option>
+            <option value="bronstein:5:3">Bronstein 5+3</option>
+            <option value="none">No clock</option>
+          </select></div>
+      </div>
+      <label>Chaos hazards (the board fights back)</label>
+      <div class="checks">
+        <label><input type="checkbox" id="hz-quake"> Earthquake</label>
+        <label><input type="checkbox" id="hz-hole"> Black hole</label>
+        <label><input type="checkbox" id="hz-ice"> Thawing ice</label>
+      </div>
+      <button class="btn primary big" id="btn-create" type="button">Create room</button>
+    </div>
+
+    <div id="pane-join" hidden>
+      <label for="code">Room code</label>
+      <input id="code" type="text" maxlength="6" placeholder="ABCD" autocomplete="off" style="text-transform:uppercase;letter-spacing:4px;font-size:20px">
+      <button class="btn primary big" id="btn-join" type="button">Join room</button>
+    </div>
+    <div id="lobby-status"></div>
+  </section>
+
+  <section id="game" hidden>
+    <div class="boardcol">
+      <div class="bar"><div class="who"><span class="dot" id="opp-dot"></span><span id="opp-name">…</span></div><div class="clock" id="opp-clock">--:--</div></div>
+      <div id="board"></div>
+      <div class="bar"><div class="who"><span class="dot" id="me-dot"></span><span id="me-name">…</span></div><div class="clock" id="me-clock">--:--</div></div>
+    </div>
+    <div class="side">
+      <div class="box">
+        <div id="room-line"><div>Room <span id="room-code"></span></div><button class="btn" id="btn-copy" type="button">Copy invite link</button></div>
+        <div id="status"></div>
+        <div class="btns">
+          <button class="btn primary full" id="btn-ready" type="button" hidden>I'm ready</button>
+          <button class="btn danger" id="btn-resign" type="button" hidden>Resign</button>
+          <button class="btn" id="btn-draw" type="button" hidden>Offer draw</button>
+          <button class="btn primary" id="btn-accept" type="button" hidden>Accept draw</button>
+          <button class="btn" id="btn-decline" type="button" hidden>Decline draw</button>
+          <button class="btn primary full" id="btn-rematch" type="button" hidden>Rematch</button>
+          <button class="btn" id="btn-theme" type="button">Theme</button>
+          <button class="btn" id="btn-leave" type="button">Leave room</button>
+        </div>
+      </div>
+      <div class="box" id="chaos" hidden><h3>Chaos</h3><div class="st" id="chaos-st"></div><div class="lg" id="chaos-log"></div></div>
+      <div class="box" id="movebox"><h3>Moves</h3><ol id="moves"></ol></div>
+    </div>
+  </section>
+</div>
+<div id="toast" hidden></div>
+<div id="promo" hidden><div class="pick" id="promo-pick"></div></div>
+
+<script>
+"use strict";
+/* A.R.I.S.E. browser client. Talks to the same /ws server as the desktop game.
+   The server owns every rule, clock and hazard; this page only renders state and sends intents.
+   All user-supplied text goes through textContent (never innerHTML). */
+const $ = (id) => document.getElementById(id);
+const FILES = "abcdefgh";
+const GLYPH = { k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F" };
+const TEXT_VS = "\uFE0E";                       // force text (not emoji) rendering of the pawn glyph
+const QUAKE_EVERY = 5, ICE_EVERY = 5;            // must match arise_core.ChaosHazards
+const WS_URL = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws";
+
+let ws = null, pending = null, st = null, stAt = 0;
+let session = loadSession();
+let selected = null, awaiting = false, intentional = false, retry = 0, orient = null;
+let resignArmed = 0, noticeText = "", noticeUntil = 0, noticeKey = "", snapKey = "", lastPly = 0;
+const sqEls = {};
+
+/* ───────────── storage ───────────── */
+function loadSession() { try { return JSON.parse(sessionStorage.getItem("arise_session")); } catch (e) { return null; } }
+function saveSession(s) { session = s; try { s ? sessionStorage.setItem("arise_session", JSON.stringify(s)) : sessionStorage.removeItem("arise_session"); } catch (e) {} }
+function getPref(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+function setPref(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* ───────────── networking ───────────── */
+function setBanner(t) { const b = $("banner"); b.textContent = t; b.hidden = !t; }
+function send(obj) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+function connect() {
+  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  intentional = false;
+  setBanner(retry ? "Connection lost — reconnecting…" : "Connecting…");
+  const sock = new WebSocket(WS_URL);
+  ws = sock;
+  sock.onopen = () => {
+    retry = 0; setBanner("");
+    if (session) send({ type: "rejoin", code: session.code, token: session.token });
+    else if (pending) { send(pending); pending = null; }
+  };
+  sock.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m); };
+  sock.onclose = () => {
+    if (ws === sock) ws = null;
+    if (intentional) return;
+    if (session || pending) { setBanner("Connection lost — reconnecting…"); setTimeout(connect, Math.min(8000, 1000 + retry++ * 1500)); }
+    else setBanner("");
+  };
+  sock.onerror = () => {};
+}
+setInterval(() => { if (ws && ws.readyState === 1) send({ type: "ping" }); }, 25000);   // keep proxies from idling us out
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (session || pending) && !ws) connect(); });
+
+function handle(m) {
+  switch (m.type) {
+    case "created": case "joined": onEntered(m); break;
+    case "state": onState(m); break;
+    case "error": onError(m); break;
+    case "opponent_joined": notify(m.name + " joined the room."); break;
+    case "opponent_left": notify(m.name + " disconnected."); break;
+    case "opponent_reconnected": notify(m.name + " is back."); break;
+    case "draw_offered": notify("Your opponent offers a draw."); break;
+    case "draw_declined": notify("Draw offer declined."); break;
+  }
+}
+function onEntered(m) {
+  saveSession({ code: m.code, token: m.token });
+  if (!m.rejoined) { st = null; selected = null; awaiting = false; orient = null; lastPly = 0; }
+  $("lobby").hidden = true; $("game").hidden = false;
+  $("room-code").textContent = m.code;
+  history.replaceState(null, "", location.pathname);       // drop ?room= once we're in
+}
+function onError(m) {
+  if (!session) { lobbyStatus(m.message, true); pending = null; return; }
+  if (m.code === "room_not_found") { leaveLocal("That room no longer exists on the server."); return; }
+  if (m.code === "illegal_move" || m.code === "not_your_turn") { awaiting = false; selected = null; render(); }
+  notify(m.message);
+}
+function leaveLocal(message) {
+  intentional = true; pending = null; saveSession(null);
+  if (ws) { try { ws.close(); } catch (e) {} ws = null; }
+  st = null; selected = null; awaiting = false; setBanner("");
+  $("game").hidden = true; $("lobby").hidden = false;
+  lobbyStatus(message || "", !!message);
+}
+
+/* ───────────── lobby ───────────── */
+function lobbyStatus(t, bad) { const e = $("lobby-status"); e.textContent = t || ""; e.style.color = bad ? "var(--danger)" : "var(--accent)"; }
+function showTab(which) {
+  $("tab-create").classList.toggle("on", which === "create"); $("tab-join").classList.toggle("on", which === "join");
+  $("pane-create").hidden = which !== "create"; $("pane-join").hidden = which !== "join";
+}
+function playerName() { return $("name").value.trim() || "Player"; }
+function startPending(msg) {
+  setPref("arise_name", $("name").value.trim());
+  lobbyStatus("Connecting… (a sleeping free-tier server can take up to a minute)");
+  pending = msg;
+  if (!send(msg)) connect(); else pending = null;
+}
+$("tab-create").onclick = () => showTab("create");
+$("tab-join").onclick = () => showTab("join");
+$("code").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); });
+$("btn-create").onclick = () => {
+  const c = $("clock").value; let clock = { mode: null, minutes: 0, increment: 0 };
+  if (c !== "none") { const [mode, mins, inc] = c.split(":"); clock = { mode, minutes: +mins, increment: +inc }; }
+  startPending({ type: "create", name: playerName(), color: $("color").value, clock,
+    hazards: { earthquake: $("hz-quake").checked, black_hole: $("hz-hole").checked, ice: $("hz-ice").checked } });
+};
+$("btn-join").onclick = () => {
+  const code = $("code").value.trim();
+  if (code.length < 4) { lobbyStatus("Type the room code your opponent shared.", true); return; }
+  startPending({ type: "join", code, name: playerName() });
+};
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btn-join").click(); });
+
+/* ───────────── in-game buttons ───────────── */
+$("btn-ready").onclick = () => send({ type: "ready" });
+$("btn-draw").onclick = () => { if (send({ type: "draw_offer" })) notify("Draw offer sent."); };
+$("btn-accept").onclick = () => send({ type: "draw_accept" });
+$("btn-decline").onclick = () => send({ type: "draw_decline" });
+$("btn-rematch").onclick = () => send({ type: "rematch" });
+$("btn-resign").onclick = () => {
+  if (Date.now() < resignArmed) { resignArmed = 0; $("btn-resign").textContent = "Resign"; send({ type: "resign" }); }
+  else { resignArmed = Date.now() + 3000; $("btn-resign").textContent = "Confirm resign?"; setTimeout(() => { if (Date.now() >= resignArmed) $("btn-resign").textContent = "Resign"; }, 3100); }
+};
+$("btn-leave").onclick = () => { send({ type: "leave" }); leaveLocal("You left the room."); };
+$("btn-theme").onclick = () => {
+  const order = ["wood", "green", "dark"], cur = document.body.dataset.theme;
+  const nxt = order[(order.indexOf(cur) + 1) % order.length]; document.body.dataset.theme = nxt; setPref("arise_theme", nxt);
+};
+$("btn-copy").onclick = () => {
+  if (!session) return;
+  const link = location.origin + "/?room=" + session.code;
+  const done = () => notify("Invite link copied.");
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, () => window.prompt("Copy this link:", link));
+  else window.prompt("Copy this link:", link);
+};
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { selected = null; $("promo").hidden = true; render(); } });
+
+/* ───────────── state → UI ───────────── */
+function notify(text, ms) {
+  noticeText = text; noticeUntil = Date.now() + (ms || 5000); noticeKey = snapKey;
+  const t = $("toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(notify._t); notify._t = setTimeout(() => { t.hidden = true; }, ms || 5000);
+}
+function onState(s) {
+  const prevPly = st ? st.ply : 0;
+  st = s; stAt = Date.now(); awaiting = false;
+  if (s.ply !== prevPly || !s.legal.length) selected = null;
+  const justMoved = s.ply > prevPly && s.last_move_by !== s.you && prevPly >= 0 && lastPly !== s.ply;
+  lastPly = s.ply;
+  snapKey = s.status + ":" + s.ply;
+  render(justMoved ? s.last_move.slice(2, 4) : null);
+}
+function parseFen(fen) {
+  const map = {}, rows = fen.split(" ")[0].split("/");
+  for (let r = 0; r < 8; r++) { let f = 0; for (const ch of rows[r]) { if (/\d/.test(ch)) f += +ch; else { map[FILES[f] + (8 - r)] = ch; f++; } } }
+  return map;
+}
+const sqName = (i) => FILES[i % 8] + (Math.floor(i / 8) + 1);
+
+function buildBoard(white) {
+  const board = $("board"); board.textContent = "";
+  for (const k of Object.keys(sqEls)) delete sqEls[k];
+  const ranks = white ? [8,7,6,5,4,3,2,1] : [1,2,3,4,5,6,7,8];
+  const files = white ? [0,1,2,3,4,5,6,7] : [7,6,5,4,3,2,1,0];
+  ranks.forEach((rank, ri) => files.forEach((f, fi) => {
+    const name = FILES[f] + rank, el = document.createElement("div");
+    el.dataset.sq = name;
+    el.addEventListener("click", () => onSquare(name));
+    const pc = document.createElement("span"); pc.className = "pc"; el.appendChild(pc);
+    if (fi === 0) { const c = document.createElement("span"); c.className = "coord r"; c.textContent = rank; el.appendChild(c); }
+    if (ri === 7) { const c = document.createElement("span"); c.className = "coord f"; c.textContent = FILES[f]; el.appendChild(c); }
+    const hn = document.createElement("span"); hn.className = "hn"; hn.hidden = true; el.appendChild(hn);
+    board.appendChild(el); sqEls[name] = el;
+  }));
+}
+function legalMap() {
+  const m = {};
+  if (!st) return m;
+  for (const u of st.legal) (m[u.slice(0, 2)] = m[u.slice(0, 2)] || []).push({ to: u.slice(2, 4), promo: u[4] || "" });
+  return m;
+}
+
+function render(landedSq) {
+  if (!st) return;
+  const white = st.you === "white";
+  if (orient !== st.you) { buildBoard(white); orient = st.you; }
+  const map = parseFen(st.fen), legal = legalMap();
+  const iceMap = new Map(st.hazards.ice_squares.map(([i, t]) => [sqName(i), t]));
+  const hole = st.hazards.black_hole;
+  const holeSq = hole ? sqName(hole.square) : null;
+  const last = st.last_move ? [st.last_move.slice(0, 2), st.last_move.slice(2, 4)] : [];
+  let checkSq = null;
+  if (st.in_check) { const kc = st.turn === "white" ? "K" : "k"; checkSq = Object.keys(map).find((k) => map[k] === kc) || null; }
+  const dests = new Map((selected && legal[selected] || []).map((d) => [d.to, true]));
+
+  for (const [name, el] of Object.entries(sqEls)) {
+    const light = (FILES.indexOf(name[0]) + (+name[1])) % 2 === 1;
+    const p = map[name];
+    let cls = "sq " + (light ? "light" : "dark");
+    if (last.includes(name)) cls += " last";
+    if (name === selected) cls += " sel";
+    if (dests.has(name)) cls += " dest" + (p ? " cap" : "");
+    if (legal[name]) cls += " mine";
+    if (name === checkSq) cls += " check";
+    if (iceMap.has(name)) cls += " ice" + (iceMap.get(name) >= 2 ? " ice2" : "");
+    if (name === holeSq) cls += " hole";
+    if (name === landedSq) cls += " landed";
+    el.className = cls;
+    const pc = el.firstChild;
+    if (p) { pc.textContent = GLYPH[p.toLowerCase()] + TEXT_VS; pc.className = "pc " + (p === p.toUpperCase() ? "w" : "b"); }
+    else { pc.textContent = ""; pc.className = "pc"; }
+    const hn = el.querySelector(".hn");
+    if (name === holeSq) { hn.textContent = hole.remaining; hn.hidden = false; } else hn.hidden = true;
+  }
+  renderPanels();
+  renderClocks();
+}
+
+function resultText() {
+  const me = st.you, res = st.result, why = st.reason;
+  if (res === "1/2-1/2") {
+    const w = { draw_agreed: "agreement", stalemate: "stalemate", insufficient_material: "insufficient material", repetition: "repetition", seventyfive_moves: "the 75-move rule" }[why] || why;
+    return "Draw by " + w + ". Rematch?";
+  }
+  const iWon = (res === "1-0") === (me === "white");
+  const t = { checkmate: ["You win by checkmate!", "You lose by checkmate."],
+    resignation: ["You win — your opponent resigned!", "You lose — you resigned."],
+    timeout: ["You win on time!", "You lose on time."],
+    king_lost: ["You win — your opponent's king was lost to the board!", "You lose — your king was lost to the board."],
+    abandonment: ["You win — your opponent left the game.", "You lose — you left the game."] }[why] || ["You win!", "You lose."];
+  return t[iWon ? 0 : 1] + " Rematch?";
+}
+function statusLine() {
+  const me = st.you, oppC = me === "white" ? "black" : "white", opp = st.players[oppC], oppName = opp ? opp.name : "your opponent";
+  if (st.status === "waiting") return "Waiting for an opponent… share the invite link or code.";
+  if (st.status === "ready") return st.players[me].ready ? "Waiting for " + oppName + " to press Ready…" : "Both players are here — press “I'm ready”.";
+  if (st.status === "over") return resultText();
+  if (st.draw_offer_from === oppC) return oppName + " offers a draw.";
+  if (st.draw_offer_from === me) return "Draw offer sent.";
+  return (st.in_check ? "Check! " : "") + (st.turn === me ? "Your move." : "Waiting for " + oppName + "…");
+}
+function renderPanels() {
+  const me = st.you, oppC = me === "white" ? "black" : "white", opp = st.players[oppC], mine = st.players[me];
+  $("room-code").textContent = st.code;
+  $("me-name").textContent = mine.name + " (" + me + ")"; $("me-dot").className = "dot" + (mine.connected ? "" : " off");
+  $("opp-name").textContent = opp ? opp.name + " (" + oppC + ")" : "Waiting for opponent…"; $("opp-dot").className = "dot" + (opp && opp.connected ? "" : " off");
+  const keep = Date.now() < noticeUntil && noticeKey === snapKey && st.status !== "over";
+  $("status").textContent = keep ? noticeText : statusLine();
+
+  const playing = st.status === "playing", oppOffer = st.draw_offer_from === oppC;
+  $("btn-ready").hidden = !(st.status === "ready" && !mine.ready);
+  $("btn-resign").hidden = !playing;
+  $("btn-draw").hidden = !(playing && !oppOffer);
+  $("btn-accept").hidden = !(playing && oppOffer); $("btn-decline").hidden = !(playing && oppOffer);
+  const rm = st.rematch, theirs = rm[oppC], mineR = rm[me];
+  $("btn-rematch").hidden = st.status !== "over";
+  $("btn-rematch").textContent = theirs && !mineR ? "Accept rematch" : (mineR ? "Rematch requested…" : "Rematch");
+  $("btn-rematch").disabled = !!mineR;
+
+  const ol = $("moves"); ol.textContent = "";
+  for (let i = 0; i < st.moves_san.length; i += 2) {
+    const li = document.createElement("li");
+    li.textContent = (i / 2 + 1) + ". " + st.moves_san[i] + (st.moves_san[i + 1] ? "  " + st.moves_san[i + 1] : "");
+    ol.appendChild(li);
+  }
+  ol.scrollTop = ol.scrollHeight;
+
+  const hz = st.hazards, any = hz.earthquake_enabled || hz.black_hole_enabled || hz.ice_enabled;
+  $("chaos").hidden = !any;
+  if (any) {
+    const lines = [];
+    if (hz.earthquake_enabled) lines.push("Earthquake in " + (QUAKE_EVERY - hz.earthquake_timer) + " ply");
+    if (hz.black_hole_enabled) lines.push(hz.black_hole ? "Black hole: active, closes in " + hz.black_hole.remaining : "Black hole: opens in " + hz.black_hole_wait);
+    if (hz.ice_enabled) lines.push("Ice in " + (ICE_EVERY - hz.ice_timer) + " ply");
+    $("chaos-st").textContent = lines.join("  ·  ");
+    const lg = $("chaos-log"); lg.textContent = "";
+    hz.log.slice(-4).forEach((t) => { const d = document.createElement("div"); d.textContent = t; lg.appendChild(d); });
+  }
+}
+
+/* ───────────── clocks ───────────── */
+function fmt(t) {
+  if (t < 10) return "0:" + (t < 0 ? 0 : t).toFixed(1).padStart(4, "0");
+  const s = Math.floor(t), m = Math.floor(s / 60);
+  return m + ":" + String(s % 60).padStart(2, "0");
+}
+function displayTime(color) {
+  const c = st.clock;
+  if (!c.enabled) return null;
+  let t = c[color];
+  if (c.running && c.active === color) {
+    let e = c.elapsed + (Date.now() - stAt) / 1000;
+    if (c.mode === "bronstein") e = Math.max(0, e - c.increment);    // the first `increment` seconds are free
+    t = Math.max(0, t - e);
+  }
+  return t;
+}
+function renderClocks() {
+  if (!st) return;
+  const me = st.you, oppC = me === "white" ? "black" : "white";
+  for (const [id, color] of [["me-clock", me], ["opp-clock", oppC]]) {
+    const el = $(id), t = displayTime(color);
+    el.textContent = t === null ? "--:--" : fmt(t);
+    el.classList.toggle("active", st.status === "playing" && st.turn === color);
+    el.classList.toggle("low", t !== null && t < 20);
+  }
+}
+setInterval(renderClocks, 100);
+
+/* ───────────── board interaction ───────────── */
+function onSquare(name) {
+  if (!st || awaiting) return;
+  const legal = legalMap();
+  if (selected && (legal[selected] || []).some((d) => d.to === name)) {
+    const opts = legal[selected].filter((d) => d.to === name);
+    if (opts.length > 1 || opts[0].promo) { choosePromotion(selected, name, opts); return; }
+    sendMove(selected + name); return;
+  }
+  selected = legal[name] ? (name === selected ? null : name) : null;
+  render();
+}
+function sendMove(uci) {
+  awaiting = true; selected = null;
+  if (!send({ type: "move", uci })) { awaiting = false; notify("Connection lost — move not sent."); }
+  render();
+}
+function choosePromotion(from, to, opts) {
+  const pick = $("promo-pick"); pick.textContent = "";
+  for (const o of opts) {
+    const b = document.createElement("button"); b.type = "button"; b.dataset.promo = o.promo;
+    b.textContent = GLYPH[o.promo] + TEXT_VS;
+    b.onclick = () => { $("promo").hidden = true; sendMove(from + to + o.promo); };
+    pick.appendChild(b);
+  }
+  $("promo").hidden = false;
+}
+
+/* ───────────── startup ───────────── */
+$("name").value = getPref("arise_name", "");
+document.body.dataset.theme = getPref("arise_theme", "wood");
+const qRoom = new URLSearchParams(location.search).get("room");
+if (qRoom) { $("code").value = qRoom.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6); showTab("join"); }
+if (session) { $("lobby").hidden = true; $("game").hidden = false; $("room-code").textContent = session.code; connect(); }   // resume after a reload
+window.__arise = { get ws() { return ws; }, get state() { return st; } };   // handle for automated tests
+</script>
+</body>
+</html>
