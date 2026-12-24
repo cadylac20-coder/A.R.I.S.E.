@@ -1,7 +1,0 @@
-pygame
-chess
-websocket-client
-# optional: one-click clipboard copy/paste (the app falls back to tkinter without it)
-pyperclip
-# optional: only needed for "Vision Mode" (webcam board detection)
-opencv-python
