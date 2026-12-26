@@ -70,7 +70,8 @@ input[type=text],select{width:100%;padding:10px;border-radius:8px;border:1px sol
 .pc.b{color:#1a1a1a;text-shadow:0 0 2px #fff,1px 1px 0 rgba(255,255,255,.4),-1px -1px 0 rgba(255,255,255,.4)}
 .sq.landed .pc{animation:pop .45s ease-out}
 @keyframes pop{0%{transform:scale(1.35)}100%{transform:scale(1)}}
-.coord{position:absolute;font-size:10px;opacity:.65;z-index:2;color:#000}
+.coord{position:absolute;font-size:11px;font-weight:600;opacity:.9;z-index:2}
+.sq.light .coord{color:var(--dark)} .sq.dark .coord{color:var(--light)}
 .coord.f{right:3px;bottom:1px} .coord.r{left:3px;top:1px}
 
 .side{width:min(92vw,360px);display:flex;flex-direction:column;gap:12px}
@@ -364,7 +365,7 @@ function render(landedSq) {
   const dests = new Map((selected && legal[selected] || []).map((d) => [d.to, true]));
 
   for (const [name, el] of Object.entries(sqEls)) {
-    const light = (FILES.indexOf(name[0]) + (+name[1])) % 2 === 1;
+    const light = (FILES.indexOf(name[0]) + (+name[1]) - 1) % 2 === 1;      // rank is 1-based: a1 must come out dark
     const p = map[name];
     let cls = "sq " + (light ? "light" : "dark");
     if (last.includes(name)) cls += " last";
