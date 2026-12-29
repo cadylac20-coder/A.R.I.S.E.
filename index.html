@@ -48,8 +48,8 @@ input[type=text],select{width:100%;padding:10px;border-radius:8px;border:1px sol
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok)} .dot.off{background:var(--danger)}
 .clock{font:700 20px ui-monospace,Consolas,monospace;background:var(--panel);padding:4px 10px;border-radius:8px;min-width:84px;text-align:center}
 .clock.active{background:var(--accent);color:#1b1d22} .clock.low{color:var(--danger)} .clock.active.low{color:#7a1010}
-#board{width:var(--size);height:var(--size);display:grid;grid-template-columns:repeat(8,1fr);border:3px solid #111;border-radius:4px;position:relative;user-select:none}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;overflow:hidden}
+#board{width:var(--size);height:var(--size);display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));border:3px solid #111;border-radius:4px;position:relative;user-select:none}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:default;overflow:hidden;min-width:0;min-height:0}
 .sq.light{background:var(--light)} .sq.dark{background:var(--dark)}
 .sq.last::before{content:"";position:absolute;inset:0;background:var(--last)}
 .sq.sel{box-shadow:inset 0 0 0 4px #f5d742}
@@ -92,6 +92,7 @@ input[type=text],select{width:100%;padding:10px;border-radius:8px;border:1px sol
 #promo{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:40}
 #promo .pick{background:var(--panel);padding:16px;border-radius:12px;display:flex;gap:10px}
 #promo button{font-size:44px;width:70px;height:70px;border:0;border-radius:10px;background:var(--panel2);cursor:pointer;color:#fff}
+#build{text-align:center;color:var(--muted);font-size:12px;padding:14px 0 4px;opacity:.8}
 </style>
 </head>
 <body data-theme="wood">
@@ -164,6 +165,7 @@ input[type=text],select{width:100%;padding:10px;border-radius:8px;border:1px sol
     </div>
   </section>
 </div>
+<div id="build">A.R.I.S.E. web · build 2026-12-27b</div>
 <div id="toast" hidden></div>
 <div id="promo" hidden><div class="pick" id="promo-pick"></div></div>
 
